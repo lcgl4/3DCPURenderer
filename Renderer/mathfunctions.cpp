@@ -147,18 +147,34 @@ int keepVertex(const Vec<float, 4>& t) {
     return 1;
 }
 
-bool isInside(const Vertex& p, ClipPlane plane) {
+bool isInside(const Vec<float, 4>& p, ClipPlane plane) {
     switch (plane) {
     case Left:
-        return p.v.x >= -1.0f;
+        return p.x >= -1.0f;
     case Right:
-        return p.v.x <= 1.0f;
+        return p.x <= 1.0f;
     case Bottom:
-        return p.v.y >= -1.0f;
+        return p.y >= -1.0f;
     case Top:
-        return p.v.y <= 1.0f;
+        return p.y <= 1.0f;
     case Near:
-        return p.v.w >= 0.1f;
+        return p.w >= 0.1f;
+    }
+    return false;
+}
+
+bool isInsideClipSpace(const Vec<float, 4>& p, ClipPlane plane) {
+    switch (plane) {
+    case Left:
+        return p.x >= -p.w;
+    case Right:
+        return p.x <= p.w;
+    case Bottom:
+        return p.y >= -p.w;
+    case Top:
+        return p.y <= p.w;
+    case Near:
+        return p.w >= 0.1f;
     }
     return false;
 }
@@ -203,6 +219,48 @@ Vertex getIntersection(const Vertex& s, const Vertex& p, ClipPlane plane) {
     return { intersect, intersectVt, intersectVn };
 }
 
+Vec<float, 4> getIntersection(const Vec<float, 4>& s, const Vec<float, 4>& p, ClipPlane plane) {
+    float t = 0.0f;
+    float denom = 1.0f;
+
+    switch (plane) {
+    case Left:
+        denom = (p.x - s.x) + (p.w - s.w);
+        t = (std::abs(denom) > 0.01f) ? (-s.x - s.w) / denom : 0.0f;
+        break;
+    case Right:
+        denom = (p.x - s.x) - (p.w - s.w);
+        t = (std::abs(denom) > 0.01f) ? (s.w - s.x) / denom : 0.0f;
+        break;
+    case Bottom:
+        denom = (p.y - s.y) + (p.w - s.w);
+        t = (std::abs(denom) > 0.01f) ? (-s.y - s.w) / denom : 0.0f;
+        break;
+    case Top:
+        denom = (p.y - s.y) - (p.w - s.w);
+        t = (std::abs(denom) > 0.01f) ? (s.w - s.y) / denom : 0.0f;
+        break;
+    case Near:
+        denom = (p.w - s.w);
+        t = (std::abs(denom) > 0.01f) ? (0.1f - s.w) / denom : 0.0f;
+        break;
+    }
+
+    if (t > 1.0f) {
+        t = 1.0f;
+    }
+    else if (t < 0.0f) {
+        t = 0.0f;
+    }
+
+    return {
+        s.x + t * (p.x - s.x),
+        s.y + t * (p.y - s.y),
+        s.z + t * (p.z - s.z),
+        s.w + t * (p.w - s.w)
+    };
+}
+
 std::vector<Vertex> clipTriangle(const std::vector<Vertex>& triangle) {
     std::vector<Vertex> outputs = triangle;
     ClipPlane planes[] = { Left, Right, Bottom, Top };
@@ -214,13 +272,13 @@ std::vector<Vertex> clipTriangle(const std::vector<Vertex>& triangle) {
         outputs.clear();
 
         for (int j = 0; j < inputs.size(); j++) {
-            bool a = isInside(inputs[j], planes[i]);
+            bool a = isInside(inputs[j].v, planes[i]);
             int ind = j + 1;
             if (ind > inputs.size() - 1) {
                 ind = 0;
             }
 
-            bool b = isInside(inputs[ind], planes[i]);
+            bool b = isInside(inputs[ind].v, planes[i]);
 
             if (a && b) {
                 outputs.push_back(inputs[ind]);
@@ -238,12 +296,33 @@ std::vector<Vertex> clipTriangle(const std::vector<Vertex>& triangle) {
     return outputs;
 }
 
+bool clipAABB(Vec<float, 4>& s, Vec<float, 4>& p, ClipPlane plane) {
+    bool sIn = isInsideClipSpace(s, plane);
+    bool pIn = isInsideClipSpace(p, plane);
+
+    if (!sIn && !pIn) {
+        return false;
+    }
+    if (sIn && pIn) {
+        return true;
+    }
+
+    Vec<float, 4> inter = getIntersection(s, p, plane);
+    if (!sIn) {
+        s = inter;
+    }
+    else {
+        p = inter;
+    }
+    return true;
+}
+
 std::vector<Vertex> clipNear(const std::vector<Vertex>& polygon) {
     std::vector<Vertex> outputs;
     for (size_t j = 0; j < polygon.size(); j++) {
-        bool a = isInside(polygon[j], Near);
+        bool a = isInside(polygon[j].v, Near);
         size_t ind = (j + 1) % polygon.size();
-        bool b = isInside(polygon[ind], Near);
+        bool b = isInside(polygon[ind].v, Near);
 
         if (a && b) { outputs.push_back(polygon[ind]); }
         else if (!a && b) {
@@ -263,7 +342,7 @@ void updateRenderable(Entity& object, int i, Camera& camera, std::vector<std::ar
 
     std::vector <Vec<float, 4>> projected;
     projected.reserve(object.getVerticesCount());
-    triangles.reserve(object.getFacesCount());
+    triangles.reserve(triangles.size() + object.getFacesCount());
 
     Mat4 model = object.getInstanceModelMatrix(i);
     Mat4 view = camera.getViewMatrix();
@@ -325,6 +404,117 @@ void updateRenderable(Entity& object, int i, Camera& camera, std::vector<std::ar
         }
     }
 }
+
+void updateRenderable(Entity& object, int i, Camera& camera, std::vector<std::array<Vertex, 3>>& triangles, Mat4& projection, int width, int height, std::vector<AABB>& Wpoints)
+{
+
+    std::vector <Vec<float, 4>> projected;
+    std::vector <Vec<float, 4>> pAABB;
+
+    AABB aabb = object.getInstanceAABB(i);
+
+    projected.reserve(object.getVerticesCount());
+    pAABB.reserve(8);
+    triangles.reserve(triangles.size() + object.getFacesCount());
+
+    Mat4 model = object.getInstanceModelMatrix(i);
+    Mat4 view = camera.getViewMatrix();
+    Mat4 MVP = projection * view * model;
+
+
+    for (int i = 0; i < object.getVerticesCount(); i++) {
+
+        Vec<float, 4> vertex = { object.getVertexByIndex(i) , 1 };
+        //Vec<float, 4> Vworld = multiply(model, vertex);
+        //Vec<float, 4> Vview = multiply(view, Vworld);
+        Vec<float, 4> Vclip = multiply(MVP, vertex);
+
+        projected.push_back(Vclip);
+    }
+    for (int i = 0; i < 8; i++) {
+        pAABB.push_back({ aabb.pts[i] , 1});
+        pAABB[i] = multiply(MVP, pAABB[i]);
+    }
+
+    const ClipPlane planes[] = { Near, Left, Right, Bottom, Top };
+
+    AABB aabbfinal;
+    for (int e = 0; e < 12; ++e) {
+        Vec<float, 4> a = pAABB[aabb.edges[e][0]];
+        Vec<float, 4> b = pAABB[aabb.edges[e][1]];
+
+        bool visible = true;
+        for (int j = 0; j < PLANES_NUMBER; j++) {
+            if (!clipAABB(a, b, planes[j])) {
+                visible = false;
+                break;
+            }
+        }
+
+        if (!visible) {
+            continue;
+        }
+
+        normalizeCoordinates(a);
+        normalizeCoordinates(b);
+
+        Vec<float, 3> pxA = NDCtoPixels(a, width, height);
+        Vec<float, 3> pxB = NDCtoPixels(b, width, height);
+
+        int x0 = static_cast<int>(aabbfinal.pts.size());
+        aabbfinal.pts.push_back(pxA);
+        int x1 = static_cast<int>(aabbfinal.pts.size());
+        aabbfinal.pts.push_back(pxB);
+        aabbfinal.edges.push_back({ x0, x1 });
+    }
+
+    Wpoints.push_back(aabbfinal);
+
+    for (int i = 0; i < object.getFacesCount(); i++) {
+        Vec <int, 3> cFace = object.getFaceByIndex(i);
+
+        Vec<int, 3> vtFace = object.getVtFaceByIndex(i);
+
+        Vec<int, 3> vnFace = object.getVnFaceByIndex(i);
+
+        Vertex v0(projected[cFace.x], object.getVtByIndex(vtFace.x), object.getVnByIndex(vnFace.x));
+        Vertex v1(projected[cFace.y], object.getVtByIndex(vtFace.y), object.getVnByIndex(vnFace.y));
+        Vertex v2(projected[cFace.z], object.getVtByIndex(vtFace.z), object.getVnByIndex(vnFace.z));
+
+        std::vector<Vertex> polygon = { v0, v1, v2 };
+
+        polygon = clipNear(polygon);
+
+        if (polygon.empty()) continue;
+
+        bool clip = false;
+        for (int j = 0; j < polygon.size(); j++) {
+            normalizeCoordinates(polygon[j].v);
+            if (!keepVertex(polygon[j].v)) {
+                clip = true;
+            }
+        }
+
+        if (clip) {
+            polygon = clipTriangle(polygon);
+        }
+
+
+        std::vector<Vertex> pixelPoints;
+        for (int k = 0; k < polygon.size(); k++) {
+            pixelPoints.push_back({ { NDCtoPixels(polygon[k].v, width, height), polygon[k].v.w },  polygon[k].vt, polygon[k].vn});
+        }
+
+        if (pixelPoints.size() >= 3) {
+
+            for (int k = 1; k < pixelPoints.size() - 1; ++k) {
+                std::array<Vertex, 3> tri = { pixelPoints[0], pixelPoints[k], pixelPoints[k + 1] };
+                triangles.push_back(tri);
+            }
+        }
+    }
+}
+
 
 void normalizeQuaternion(Quaternion& q)
 {
