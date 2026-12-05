@@ -6,6 +6,7 @@
 #define T_X 3
 #define T_Y 7
 #define T_Z 11
+#define BIGNUMBER 999.9f
 
 class Material;
 
@@ -14,6 +15,11 @@ struct Vertex {
 	Vec<float, 2> vt;
 	Vec<float, 3> vn;
 	Vertex(Vec<float, 4> iv, Vec<float, 2> ivt, Vec<float, 3> ivn) : v(iv), vt(ivt), vn(ivn) {}
+};
+
+struct AABB {
+	std::vector<Vec<float, 3>> pts;
+	std::vector<Vec<int, 2>> edges;
 };
 
 struct Mesh
@@ -56,7 +62,9 @@ public:
 	void rotateInstance(Vec<float, 3> d, int i);
 	void setInstanceScale(Vec<float, 3> d, int i);
 	Mat4 getInstanceModelMatrix(int i);
+	AABB getInstanceAABB(int i);
 private:
+	AABB generateInstanceAABB(int i);
 	Mat4 getInstanceRotationMatrix(int i);
 	Mat4 getInstanceTranslationMatrix(int i);
 	Mat4 getInstanceScaleMatrix(int i);
@@ -64,5 +72,6 @@ private:
 	Material* material;
 	Mesh mesh;
 	std::vector<Transform> instances;
+	std::vector<AABB> aabbs;
 };
 

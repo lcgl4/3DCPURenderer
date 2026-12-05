@@ -13,7 +13,9 @@ Use WSAD to move the camera horizontaly, shift and space for vertical movement. 
 UP and DOWN arrow keys for rotating the directional light around the x axis\
 RIGHT and LEFT arrow keys for rotating the directional light around the z axis\
 Press H to switch between scenes.\
-Press X to switch between rendering modes. (to be implemented)
+Press F to enable or disable AABB rendering.\
+Press X to switch between rendering modes. (to be implemented)\
+Esc to quit
 
 ## Viewing your models
 The renderer requires `.obj` and `.mtl` files. To view your models modify the `scene.txt` or `scene2.txt` file following this convencion:
@@ -28,11 +30,12 @@ Providing additional sets of `x_coordinate y_coordinate z_coordinate` in the sam
 Models can also be scaled and rotated but that is not supported by the scene format and if the user wishes to do so they have to use functions given in the commented example in `main.cpp`.\
 \
 Default models present in the scene are: an untextured cube, Suzzane, Stanford bunny.\
-The Stanford bunny model has visible holes at the bottom of it that are not a result of erronous culling.
+The Stanford bunny model has visible holes at the bottom of it that are not a result of erronous culling but just a quirk of the model.
 
 
 ## Compilation
-Compile with Visual Studio 2022 or newer.
+Compile with Visual Studio 2022 or newer.\
+Run in release mode for smoother performance.
 
 ## Sources
 Sources i used to learn about 3D graphics and to make this project.

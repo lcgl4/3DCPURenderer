@@ -12,6 +12,7 @@
 #define W_HEIGHT 768
 
 #define LIGHT_ROTATION 0.8f
+#define KEY_LOCK_TIME 0.3f
 
 Window* g_WindowInstance = nullptr;
 
@@ -24,7 +25,8 @@ int main() {
 	scene2.loadSceneFromFile("scene2.txt");
 	Scene* currentScene = &scene;
 
-	float sceneSwitchLock = 1.f;
+	float keyLock = KEY_LOCK_TIME;
+	bool wireframe = false;
 
 
 	Window* window = new Window(W_WIDTH, W_HEIGHT);
@@ -47,8 +49,8 @@ int main() {
 
 		last = now;
 
-		if (sceneSwitchLock > 0) {
-			sceneSwitchLock -= delta;
+		if (keyLock > 0) {
+			keyLock -= delta;
 		}
 
 		float zMove = 2.5 * delta;
@@ -82,7 +84,7 @@ int main() {
 			currentScene->getSceneCamera().rotate({ 0, -angle, 0 });
 		}
 		if (window->isKeyPressed('H')) {
-			if(sceneSwitchLock <=0)
+			if(keyLock <=0)
 			{
 				if (currentScene == &scene) {
 					currentScene = &scene2;
@@ -90,7 +92,14 @@ int main() {
 				else {
 					currentScene = &scene;
 				}
-				sceneSwitchLock = 1.f;
+				keyLock = KEY_LOCK_TIME;
+			}
+		}
+		if (window->isKeyPressed('F')) {
+			if(keyLock <=0)
+			{
+				wireframe = !wireframe;
+				keyLock = KEY_LOCK_TIME;
 			}
 		}
 		if (window->isKeyPressed(VK_RIGHT)) {
@@ -119,7 +128,7 @@ int main() {
 		//currentScene->getSceneObjectByIndex(0).setInstanceScale({ 3, 3, 0.5f }, 0);
 
 
-		renderer.renderScene(*currentScene);
+		renderer.renderScene(*currentScene, wireframe);
 
 		window->render(renderer.getPrimitivesCount());
 	}

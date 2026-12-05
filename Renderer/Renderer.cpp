@@ -30,7 +30,7 @@ Renderer::~Renderer()
 	delete[] depthbuffer;
 }
 
-void Renderer::renderScene(Scene& s)
+void Renderer::renderScene(Scene& s, bool wireframe)
 {
     clearDepthBuffer();
 
@@ -40,10 +40,16 @@ void Renderer::renderScene(Scene& s)
         Entity* e = &s.getSceneObjectByIndex(i);
         for(int i=0;i<e->getInstancesCount();i++)
         {
-            updateRenderable(*e, i, s.getSceneCamera(), triangles, projection, width, height);
+            if(wireframe)
+            {
+                updateRenderable(*e, i, s.getSceneCamera(), triangles, projection, width, height, Wpoints);
+            }
+            else {
+                updateRenderable(*e, i, s.getSceneCamera(), triangles, projection, width, height);
+            }
         }
 
-		rasterize(s.getSceneObjectByIndex(i), s.getLightDir());
+		rasterize(s.getSceneObjectByIndex(i), s.getLightDir(), wireframe);
 	}
 }
 
@@ -108,7 +114,61 @@ void Renderer::printTriangle(Vertex triangle[], uint32_t colour, Material* mat, 
     }
 }
 
-void Renderer::rasterize(Entity& object, const Vec<float, 3>& LightDir)
+void Renderer::printWireframe() {
+    //Bresenham's Line Algorithm
+    for (int i = 0; i < Wpoints.size(); i++) {
+
+        for (int j = 0; j < Wpoints[i].edges.size(); j++) {
+            int xStart = ceil(Wpoints[i].pts[Wpoints[i].edges[j][0]].x);
+            int yStart = ceil(Wpoints[i].pts[Wpoints[i].edges[j][0]].y);
+            int xEnd = floor(Wpoints[i].pts[Wpoints[i].edges[j][1]].x);
+            int yEnd = floor(Wpoints[i].pts[Wpoints[i].edges[j][1]].y);
+
+            Vec<int, 2> x0 = { xStart,  yStart };
+            Vec<int, 2> x1 = { xEnd, yEnd };
+
+
+            float z0 = Wpoints[i].pts[Wpoints[i].edges[j][0]].z;
+            float z1 = Wpoints[i].pts[Wpoints[i].edges[j][1]].z;
+
+            int dx = abs(x0.x - x1.x);
+            int dy = abs(x0.y - x1.y);
+            int stepsNum = std::max(dx, dy);
+            int sx = (x0.x < x1.x) ? 1 : -1;
+            int sy = (x0.y < x1.y) ? 1 : -1;
+            int err = dx - dy;
+
+            while (true) {
+                float t = 0.0f;
+                if (stepsNum > 0) {
+                    int dist = std::max(std::abs(x0.x - xStart), std::abs(x0.y - yStart));
+                    t = static_cast<float>(dist) / static_cast<float>(stepsNum);
+                }
+                float depth = z0 + t * (z1 - z0);
+
+                if (x0.x >= 0 && x0.x < width && x0.y >= 0 && x0.y < height)
+                {
+                    if (depth <= depthbuffer[width * x0.y + x0.x]) {
+                        depthbuffer[width * x0.y + x0.x] = depth;
+                        buffer[width * x0.y + x0.x] = 0xFFFFFFFF;
+                    }
+                }
+
+                if ((x0.x == x1.x) && (x0.y == x1.y)) break;
+                int e2 = 2 * err;
+                if (e2 > -dy) { 
+                    err -= dy; x0.x += sx;
+                }
+                if (e2 < dx) { 
+                    err += dx; x0.y += sy;
+                }
+            }
+
+        }
+    }
+}
+
+void Renderer::rasterize(Entity& object, const Vec<float, 3>& LightDir, bool wireframe)
 {
     uint32_t colours[] = { GREEN, BLUE };
     Material* mat = object.getMaterial();
@@ -125,4 +185,8 @@ void Renderer::rasterize(Entity& object, const Vec<float, 3>& LightDir)
     }
 
     triangles.clear();
+    if (wireframe) {
+        printWireframe();
+        Wpoints.clear();
+    }
 }

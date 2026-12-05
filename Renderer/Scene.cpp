@@ -34,12 +34,14 @@ void Scene::loadSceneFromFile(const std::string name)
 
         Vec<float, 3> position;
 
+        loadEntityFromFile(name, *entity);
+
+
         while(ss >> position.x >> position.y >> position.z)
         {
             entity->addInstance(position);
         }
 
-        loadEntityFromFile(name, *entity);
         objects.push_back(entity);
     }
 
