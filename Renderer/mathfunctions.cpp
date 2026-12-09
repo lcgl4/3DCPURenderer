@@ -3,6 +3,78 @@
 #include "Camera.h"
 
 
+Vec<float, 3> findMax3Vector(const std::vector<Vec<float, 3>>& v)
+{
+    Vec<float, 3> maxPt = v[0];
+    for (int i = 1; i < v.size(); i++) {
+        if (maxPt.x < v[i].x)
+            maxPt.x = v[i].x;
+        if (maxPt.y < v[i].y)
+            maxPt.y = v[i].y;
+        if (maxPt.z < v[i].z)
+            maxPt.z = v[i].z;
+    }
+    return maxPt;
+}
+Vec<float, 3> findMin3Vector(const std::vector<Vec<float, 3>>& v)
+{
+    Vec<float, 3> minPt = v[0];
+    for (int i = 1; i < v.size(); i++) {
+        if (minPt.x > v[i].x)
+            minPt.x = v[i].x;
+        if (minPt.y > v[i].y)
+            minPt.y = v[i].y;
+        if (minPt.z > v[i].z)
+            minPt.z = v[i].z;
+    }
+    return minPt;
+}
+
+//spreading 10 bits into every 3rd bit
+uint32_t expand(uint32_t v) {
+    v = (v | (v << 16)) & 0x030000FF;
+    v = (v | (v << 8)) & 0x0300F00F;
+    v = (v | (v << 4)) & 0x030C30C3;
+    v = (v | (v << 2)) & 0x09249249;
+    return v;
+}
+uint32_t morton3d(uint32_t x, uint32_t y, uint32_t z) {
+    return (expand(x) << 2) | (expand(y) << 1) | expand(z);
+}
+
+AABB makeAABBFromMinMax(Vec<float, 3> minPt, Vec<float, 3> maxPt)
+{
+    AABB box;
+    box.pts.push_back({ minPt.x, minPt.y, minPt.z });
+    box.pts.push_back({ maxPt.x, minPt.y, minPt.z });
+    box.pts.push_back({ maxPt.x, maxPt.y, minPt.z });
+    box.pts.push_back({ minPt.x, maxPt.y, minPt.z });
+
+    box.pts.push_back({ minPt.x, minPt.y, maxPt.z });
+    box.pts.push_back({ maxPt.x, minPt.y, maxPt.z });
+    box.pts.push_back({ maxPt.x, maxPt.y, maxPt.z });
+    box.pts.push_back({ minPt.x, maxPt.y, maxPt.z });
+
+    box.edges = {
+    {0, 1}, {1, 2}, {2, 3}, {3, 0},
+    {4, 5}, {5, 6}, {6, 7}, {7, 4},
+    {0, 4}, {1, 5}, {2, 6}, {3, 7}
+    };
+
+    return box;
+}
+
+AABB mergeAABB(const AABB& a, const AABB& b) {
+    Vec<float, 3> minPt = findMin3Vector(a.pts);
+    Vec<float, 3> minB = findMin3Vector(b.pts);
+    Vec<float, 3> maxPt = findMax3Vector(a.pts);
+    Vec<float, 3> maxB = findMax3Vector(b.pts);
+
+    Vec<float, 3> low = { std::min(minPt.x, minB.x), std::min(minPt.y, minB.y), std::min(minPt.z, minB.z) };
+    Vec<float, 3> high = { std::max(maxPt.x, maxB.x), std::max(maxPt.y, maxB.y), std::max(maxPt.z, maxB.z) };
+    return makeAABBFromMinMax(low, high);
+}
+
 bool pointInTriangle(const Vec<float, 3>& a, const Vec<float, 3>& b, const Vec<float, 3>& c, const Vec<float, 2>& p, Vec<float, 3>& w)
 {
     Vec<float, 2> ab = { b.x - a.x, b.y - a.y };
@@ -405,35 +477,20 @@ void updateRenderable(Entity& object, int i, Camera& camera, std::vector<std::ar
     }
 }
 
-void updateRenderable(Entity& object, int i, Camera& camera, std::vector<std::array<Vertex, 3>>& triangles, Mat4& projection, int width, int height, std::vector<AABB>& Wpoints)
+void projectWireframe(Camera& camera, Mat4& projection, int width, int height, std::vector<AABB>& Wpoints, AABB aabb)
 {
 
-    std::vector <Vec<float, 4>> projected;
     std::vector <Vec<float, 4>> pAABB;
 
-    AABB aabb = object.getInstanceAABB(i);
 
-    projected.reserve(object.getVerticesCount());
     pAABB.reserve(8);
-    triangles.reserve(triangles.size() + object.getFacesCount());
 
-    Mat4 model = object.getInstanceModelMatrix(i);
     Mat4 view = camera.getViewMatrix();
-    Mat4 MVP = projection * view * model;
+    Mat4 MV = projection * view;
 
-
-    for (int i = 0; i < object.getVerticesCount(); i++) {
-
-        Vec<float, 4> vertex = { object.getVertexByIndex(i) , 1 };
-        //Vec<float, 4> Vworld = multiply(model, vertex);
-        //Vec<float, 4> Vview = multiply(view, Vworld);
-        Vec<float, 4> Vclip = multiply(MVP, vertex);
-
-        projected.push_back(Vclip);
-    }
     for (int i = 0; i < 8; i++) {
         pAABB.push_back({ aabb.pts[i] , 1});
-        pAABB[i] = multiply(MVP, pAABB[i]);
+        pAABB[i] = multiply(MV, pAABB[i]);
     }
 
     const ClipPlane planes[] = { Near, Left, Right, Bottom, Top };
@@ -470,49 +527,7 @@ void updateRenderable(Entity& object, int i, Camera& camera, std::vector<std::ar
 
     Wpoints.push_back(aabbfinal);
 
-    for (int i = 0; i < object.getFacesCount(); i++) {
-        Vec <int, 3> cFace = object.getFaceByIndex(i);
 
-        Vec<int, 3> vtFace = object.getVtFaceByIndex(i);
-
-        Vec<int, 3> vnFace = object.getVnFaceByIndex(i);
-
-        Vertex v0(projected[cFace.x], object.getVtByIndex(vtFace.x), object.getVnByIndex(vnFace.x));
-        Vertex v1(projected[cFace.y], object.getVtByIndex(vtFace.y), object.getVnByIndex(vnFace.y));
-        Vertex v2(projected[cFace.z], object.getVtByIndex(vtFace.z), object.getVnByIndex(vnFace.z));
-
-        std::vector<Vertex> polygon = { v0, v1, v2 };
-
-        polygon = clipNear(polygon);
-
-        if (polygon.empty()) continue;
-
-        bool clip = false;
-        for (int j = 0; j < polygon.size(); j++) {
-            normalizeCoordinates(polygon[j].v);
-            if (!keepVertex(polygon[j].v)) {
-                clip = true;
-            }
-        }
-
-        if (clip) {
-            polygon = clipTriangle(polygon);
-        }
-
-
-        std::vector<Vertex> pixelPoints;
-        for (int k = 0; k < polygon.size(); k++) {
-            pixelPoints.push_back({ { NDCtoPixels(polygon[k].v, width, height), polygon[k].v.w },  polygon[k].vt, polygon[k].vn});
-        }
-
-        if (pixelPoints.size() >= 3) {
-
-            for (int k = 1; k < pixelPoints.size() - 1; ++k) {
-                std::array<Vertex, 3> tri = { pixelPoints[0], pixelPoints[k], pixelPoints[k + 1] };
-                triangles.push_back(tri);
-            }
-        }
-    }
 }
 
 

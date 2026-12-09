@@ -62,9 +62,8 @@ public:
 	void rotateInstance(Vec<float, 3> d, int i);
 	void setInstanceScale(Vec<float, 3> d, int i);
 	Mat4 getInstanceModelMatrix(int i);
-	AABB getInstanceAABB(int i);
-private:
 	AABB generateInstanceAABB(int i);
+private:
 	Mat4 getInstanceRotationMatrix(int i);
 	Mat4 getInstanceTranslationMatrix(int i);
 	Mat4 getInstanceScaleMatrix(int i);
@@ -72,6 +71,5 @@ private:
 	Material* material;
 	Mesh mesh;
 	std::vector<Transform> instances;
-	std::vector<AABB> aabbs;
 };
 

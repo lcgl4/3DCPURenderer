@@ -169,6 +169,15 @@ struct AABB;
 class Entity;
 class Camera;
 
+Vec<float, 3> findMax3Vector(const std::vector< Vec<float, 3>>& v);
+Vec<float, 3> findMin3Vector(const std::vector< Vec<float, 3>>& v);
+
+uint32_t morton3d(uint32_t x, uint32_t y, uint32_t z);
+
+AABB makeAABBFromMinMax(Vec<float, 3> minPt, Vec<float, 3> maxPt);
+
+AABB mergeAABB(const AABB& a, const AABB& b);
+
 bool pointInTriangle(const Vec<float,3>&  a, const Vec<float, 3>& b, const Vec<float, 3>& c, const Vec<float, 2>& p, Vec<float, 3>& w);
 
 bool isClockwise(const Vec<float, 4>& a, const Vec<float, 4>& b, const Vec<float, 4>& c);
@@ -176,7 +185,7 @@ bool isClockwise(const Vec<float, 4>& a, const Vec<float, 4>& b, const Vec<float
 coordinateBlock getRBlock(Vertex t[]);//rasterization block
 
 void updateRenderable(Entity& object, int i, Camera& camera, std::vector<std::array<Vertex, 3>>& triangles, Mat4& projection, int width, int height);
-void updateRenderable(Entity& object, int i, Camera& camera, std::vector<std::array<Vertex, 3>>& triangles, Mat4& projection, int width, int height, std::vector<AABB>& Wpoints);
+void projectWireframe(Camera& camera, Mat4& projection, int width, int height, std::vector<AABB>& Wpoints, AABB aabb);
 
 void normalizeQuaternion(Quaternion& q);
 

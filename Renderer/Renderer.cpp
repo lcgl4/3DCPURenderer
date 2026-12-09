@@ -40,17 +40,21 @@ void Renderer::renderScene(Scene& s, bool wireframe)
         Entity* e = &s.getSceneObjectByIndex(i);
         for(int i=0;i<e->getInstancesCount();i++)
         {
-            if(wireframe)
-            {
-                updateRenderable(*e, i, s.getSceneCamera(), triangles, projection, width, height, Wpoints);
-            }
-            else {
-                updateRenderable(*e, i, s.getSceneCamera(), triangles, projection, width, height);
-            }
+            updateRenderable(*e, i, s.getSceneCamera(), triangles, projection, width, height);
         }
 
 		rasterize(s.getSceneObjectByIndex(i), s.getLightDir(), wireframe);
 	}
+
+    if (wireframe) {
+        std::vector<Node> treeNodes = s.getBVHTree().getTreeNodes();
+        for (int i = 0; i < treeNodes.size(); i++) {
+            projectWireframe(s.getSceneCamera(), projection, width, height, Wpoints, treeNodes[i].box);
+        }
+
+        printWireframe();
+        Wpoints.clear();
+    }
 }
 
 int Renderer::getPrimitivesCount()
@@ -185,8 +189,4 @@ void Renderer::rasterize(Entity& object, const Vec<float, 3>& LightDir, bool wir
     }
 
     triangles.clear();
-    if (wireframe) {
-        printWireframe();
-        Wpoints.clear();
-    }
 }
