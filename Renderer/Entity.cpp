@@ -41,7 +41,6 @@ void Entity::addInstance(Vec<float, 3> position)
 	transform.scale = { 1,1,1 };
 	transform.rotation = { 1, 0, 0, 0 };
 	instances.push_back(transform);
-	aabbs.push_back(generateInstanceAABB(instances.size() - 1));
 }
 
 Transform& Entity::getInstanceTransformByIndex(int i)
@@ -88,7 +87,6 @@ Material* Entity::getMaterial()
 void Entity::moveInstance(Vec<float, 3> offset, int i)
 {
 	instances[i].position = instances[i].position + offset;
-	aabbs[i] = generateInstanceAABB(i);
 }
 
 void Entity::rotateInstance(Vec<float, 3> d, int i)
@@ -101,13 +99,11 @@ void Entity::rotateInstance(Vec<float, 3> d, int i)
 
 	instances[i].rotation = multiply(delta, instances[i].rotation);
 	normalizeQuaternion(instances[i].rotation);
-	aabbs[i] = generateInstanceAABB(i);
 }
 
 void Entity::setInstanceScale(Vec<float, 3> d, int i)
 {
 	instances[i].scale = d;
-	aabbs[i] = generateInstanceAABB(i);
 }
 
 Mat4 Entity::getInstanceModelMatrix(int i)
@@ -115,19 +111,8 @@ Mat4 Entity::getInstanceModelMatrix(int i)
 	return getInstanceTranslationMatrix(i) * getInstanceRotationMatrix(i) * getInstanceScaleMatrix(i);
 }
 
-AABB Entity::getInstanceAABB(int i)
-{
-	return aabbs[i];
-}
-
 AABB Entity::generateInstanceAABB(int i)
 {
-	AABB box;
-	box.pts.reserve(8);
-
-	if (mesh.v.empty()) {
-		return box;
-	}
 
 	Vec<float, 3> minPt = { BIGNUMBER, BIGNUMBER, BIGNUMBER };
 	Vec<float, 3> maxPt = { -BIGNUMBER, -BIGNUMBER, -BIGNUMBER };
@@ -148,23 +133,8 @@ AABB Entity::generateInstanceAABB(int i)
 			minPt.z = mesh.v[j].z;
 	}
 
-	box.pts.push_back({ minPt.x, minPt.y, minPt.z });
-	box.pts.push_back({ maxPt.x, minPt.y, minPt.z });
-	box.pts.push_back({ maxPt.x, maxPt.y, minPt.z });
-	box.pts.push_back({ minPt.x, maxPt.y, minPt.z });
 
-	box.pts.push_back({ minPt.x, minPt.y, maxPt.z });
-	box.pts.push_back({ maxPt.x, minPt.y, maxPt.z });
-	box.pts.push_back({ maxPt.x, maxPt.y, maxPt.z });
-	box.pts.push_back({ minPt.x, maxPt.y, maxPt.z });
-
-	box.edges = {
-		{0, 1}, {1, 2}, {2, 3}, {3, 0},
-		{4, 5}, {5, 6}, {6, 7}, {7, 4},
-		{0, 4}, {1, 5}, {2, 6}, {3, 7}
-	};
-
-	return box;
+	return makeAABBFromMinMax(minPt, maxPt);
 }
 
 Mat4 Entity::getInstanceRotationMatrix(int i) {
