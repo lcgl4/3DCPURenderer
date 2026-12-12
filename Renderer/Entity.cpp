@@ -17,6 +17,12 @@ void Entity::setMesh(const std::vector < Vec <int, 3> >& faces, const std::vecto
 	this->mesh.fvt = vtfaces;
 	this->mesh.vn = vns;
 	this->mesh.fvn = vnfaces;
+
+	if (mesh.f.size() > 255) {
+		divideIntoClusters();
+	}
+
+	markClusters();
 }
 
 int Entity::getVerticesCount()
@@ -137,6 +143,20 @@ AABB Entity::generateInstanceAABB(int i)
 	return makeAABBFromMinMax(minPt, maxPt);
 }
 
+std::vector <AABB> Entity::getInstanceWorldSpaceClustersWireframe(int i)
+{
+	std::vector <AABB> boxes;
+	boxes.reserve(clusters.size() * 8);//8 points in an AABB
+	Mat4 M = getInstanceModelMatrix(i);
+	for (int k = 0; k < clusters.size(); k++) {
+		boxes.push_back(clusters[k].bounds);
+		for (int j = 0; j < 8; j++) {
+			boxes[k].pts[j] = { multiply(M, { boxes[k].pts[j], 1 }) };
+		}
+	}
+	return boxes;
+}
+
 Mat4 Entity::getInstanceRotationMatrix(int i) {
 	Quaternion q = instances[i].rotation;
 	return {
@@ -165,5 +185,85 @@ Mat4 Entity::getInstanceScaleMatrix(int i)
 		0, 0, 0, 1
 	};
 	return s;
+}
+
+void Entity::divideIntoClusters()
+{
+	int size = mesh.f.size();
+	std::vector < Vec<float, 3> > centers;
+	std::vector < FaceSort > sorted;
+	centers.reserve(size);
+	for (int i = 0; i < size; i++) {
+		Vec<int, 3> face = mesh.f[i];
+
+		Vec<float, 3>& p0 = mesh.v[face.x];
+		Vec<float, 3>& p1 = mesh.v[face.y];
+		Vec<float, 3>& p2 = mesh.v[face.z];
+
+		centers.push_back({(p0.x + p1.x + p2.x) / 3.0f,	(p0.y + p1.y + p2.y) / 3.0f,	(p0.z + p1.z + p2.z) / 3.0f	});
+	}
+
+	Vec<float, 3> modelMax = findMax3Vector(centers);
+	Vec<float, 3> modelMin = findMin3Vector(centers);
+
+	for (int i = 0; i < centers.size(); i++) {
+		Vec<int, 3> cell;
+		for (int j = 0; j < 3; j++) {
+			centers[i][j] = (centers[i][j] - modelMin[j]) / (modelMax[j] - modelMin[j] + ZEROGUARD);
+			cell[j] = floor(centers[i][j] * CELLS);
+			if (cell[j] >= CELLS) {
+				cell[j] = CELLS - 1;
+			}
+		}
+		sorted.push_back({ i, morton3d(cell.x, cell.y, cell.z) });
+	}
+
+
+	std::sort(sorted.begin(), sorted.end(), [](const FaceSort a, const FaceSort b) { return a.morton < b.morton; });
+
+	std::vector<Vec<int, 3>> sf;
+	std::vector<Vec<int, 3>> sfvt;
+	std::vector<Vec<int, 3>> sfvn;
+	sf.reserve(size);
+	sfvt.reserve(size);
+	sfvn.reserve(size);
+
+	for (int i = 0; i < size; i++) {
+		int ind = sorted[i].oldId;
+		sf.push_back(mesh.f[ind]);
+		sfvt.push_back(mesh.fvt[ind]);
+		sfvn.push_back(mesh.fvn[ind]);
+	}
+	mesh.f = sf;
+	mesh.fvt = sfvt;
+	mesh.fvn = sfvn;
+
+}
+
+void Entity::markClusters()
+{
+	std::vector < Vec<float, 3> > interval;
+	int count = 0;
+	int i = 0;
+	while (i < mesh.f.size()) {
+		if (i + CLUSTER_SIZE >= mesh.f.size()) {
+			count = mesh.f.size() - i;
+		} 
+		else {
+			count = CLUSTER_SIZE;
+		}
+		for (int j = i; j < i+count; j++) {
+			const Vec<int, 3>& face = mesh.f[j];
+
+			interval.push_back(mesh.v[face.x]);
+			interval.push_back(mesh.v[face.y]);
+			interval.push_back(mesh.v[face.z]);
+
+		}
+		clusters.push_back({ i, count, makeAABBFromMinMax(findMin3Vector(interval), findMax3Vector(interval)) });
+		interval.clear();
+
+		i += CLUSTER_SIZE;
+	}
 }
 
