@@ -35,12 +35,17 @@ void Renderer::renderScene(Scene& s, bool wireframe)
     clearDepthBuffer();
 
     primitivesCount = 0;
+    std::vector <std::vector <AABB>> clusters;
 
 	for (int i = 0; i < s.getNumberOfObjectsContained(); i++) {
         Entity* e = &s.getSceneObjectByIndex(i);
         for(int i=0;i<e->getInstancesCount();i++)
         {
             updateRenderable(*e, i, s.getSceneCamera(), triangles, projection, width, height);
+            if (wireframe) {
+                clusters.push_back(e->getInstanceWorldSpaceClustersWireframe(i));
+            }
+
         }
 
 		rasterize(s.getSceneObjectByIndex(i), s.getLightDir(), wireframe);
@@ -50,6 +55,11 @@ void Renderer::renderScene(Scene& s, bool wireframe)
         std::vector<Node> treeNodes = s.getBVHTree().getTreeNodes();
         for (int i = 0; i < treeNodes.size(); i++) {
             projectWireframe(s.getSceneCamera(), projection, width, height, Wpoints, treeNodes[i].box);
+        }
+        for (int i = 0; i < clusters.size(); i++) {
+            for (int j = 0; j < clusters[i].size(); j++) {
+                projectWireframe(s.getSceneCamera(), projection, width, height, Wpoints, clusters[i][j]);
+            }
         }
 
         printWireframe();

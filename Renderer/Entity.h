@@ -7,8 +7,20 @@
 #define T_Y 7
 #define T_Z 11
 #define BIGNUMBER 999.9f
+#define ZEROGUARD 0.000000000001f
+//must be power of 2
+#define CELLS 1024
+#define CLUSTER_SIZE 128
+
 
 class Material;
+
+
+struct FaceSort {
+	int oldId;
+	uint32_t morton;
+	FaceSort(int id, uint32_t m) : oldId(id), morton(m) {}
+};
 
 struct Vertex {
 	Vec<float, 4> v;
@@ -20,6 +32,13 @@ struct Vertex {
 struct AABB {
 	std::vector<Vec<float, 3>> pts;
 	std::vector<Vec<int, 2>> edges;
+};
+
+struct Cluster {
+	int indOffset;
+	int indCount;
+	AABB bounds;
+	Cluster(int offset, int count, AABB box) : indOffset(offset), indCount(count), bounds(box) {}
 };
 
 struct Mesh
@@ -63,13 +82,17 @@ public:
 	void setInstanceScale(Vec<float, 3> d, int i);
 	Mat4 getInstanceModelMatrix(int i);
 	AABB generateInstanceAABB(int i);
+	std::vector <AABB> getInstanceWorldSpaceClustersWireframe(int i);
 private:
 	Mat4 getInstanceRotationMatrix(int i);
 	Mat4 getInstanceTranslationMatrix(int i);
 	Mat4 getInstanceScaleMatrix(int i);
+	void divideIntoClusters();
+	void markClusters();
 
 	Material* material;
 	Mesh mesh;
 	std::vector<Transform> instances;
+	std::vector<Cluster> clusters;
 };
 
