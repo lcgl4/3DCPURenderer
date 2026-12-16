@@ -39,11 +39,11 @@ void Renderer::renderScene(Scene& s, bool wireframe)
 
 	for (int i = 0; i < s.getNumberOfObjectsContained(); i++) {
         Entity* e = &s.getSceneObjectByIndex(i);
-        for(int i=0;i<e->getInstancesCount();i++)
+        for(int j=0;j<e->getInstancesCount();j++)
         {
-            updateRenderable(*e, i, s.getSceneCamera(), triangles, projection, width, height);
+            updateRenderable(*e, j, s.getSceneCamera(), triangles, projection, width, height);
             if (wireframe) {
-                clusters.push_back(e->getInstanceWorldSpaceClustersWireframe(i));
+                clusters.push_back(e->getInstanceWorldSpaceClustersWireframe(j));
             }
 
         }

@@ -1,12 +1,23 @@
 #pragma once
 #include "Entity.h"
+#define NO_INSTANCE -1
+
+struct instancePointer {
+    Entity* model;
+    int instInd;
+    instancePointer() : model(nullptr), instInd(NO_INSTANCE) {}
+    instancePointer(Entity* m, int i) : model(m), instInd(i) {}
+};
 
 struct Node {
     uint32_t id;
     AABB box;
     Node* left;
     Node* right;
-    Node(uint32_t sid, AABB sbox) : id(sid), box(sbox), left(nullptr), right(nullptr) {}
+    instancePointer p;
+    Node(uint32_t sid, AABB sbox) : id(sid), box(sbox), left(nullptr), right(nullptr), p() {}
+    Node(uint32_t sid, AABB sbox, Entity* model, int instInd) : id(sid), box(sbox), left(nullptr), right(nullptr), p(model, instInd) {}
+    bool isALeaf() { return p.model != nullptr; }
 };
 
 class BVHTree

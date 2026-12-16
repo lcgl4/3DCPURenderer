@@ -82,6 +82,8 @@ void Scene::rotateLightDir(const float x, const float z)
 void Scene::constructBVHTree()
 {
     std::vector <AABB> boxes;
+    std::vector <int> instanceNum;
+    std::vector <Entity*> modelPointers;
     std::vector <Node*> nodes;
     std::vector <Vec<float, 3>> centers;
 
@@ -89,6 +91,8 @@ void Scene::constructBVHTree()
     for (int i = 0; i < objects.size(); i++) {
         for (int j = 0; j < objects[i]->getInstancesCount(); j++) {
             boxes.push_back(objects[i]->generateInstanceAABB(j));
+            modelPointers.push_back(objects[i]);
+            instanceNum.push_back(j);
             Mat4 M = objects[i]->getInstanceModelMatrix(j);
             int ind = boxes.size()-1;
             for (int k = 0; k < boxes[ind].pts.size(); k++) {
@@ -111,7 +115,7 @@ void Scene::constructBVHTree()
                 cell[j] = CELLS - 1;
             }
         }
-        nodes.push_back(new Node {morton3d(cell.x, cell.y, cell.z), boxes[i]});
+        nodes.push_back(new Node {morton3d(cell.x, cell.y, cell.z), boxes[i], modelPointers[i], instanceNum[i]});
     }
     std::sort(nodes.begin(), nodes.end(), [](const Node* a, const Node* b) {
         return a->id < b->id; });
