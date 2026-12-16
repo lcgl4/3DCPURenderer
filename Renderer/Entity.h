@@ -83,6 +83,7 @@ public:
 	Mat4 getInstanceModelMatrix(int i);
 	AABB generateInstanceAABB(int i);
 	std::vector <AABB> getInstanceWorldSpaceClustersWireframe(int i);
+	bool dividedIntoClusters();
 private:
 	Mat4 getInstanceRotationMatrix(int i);
 	Mat4 getInstanceTranslationMatrix(int i);
@@ -94,5 +95,6 @@ private:
 	Mesh mesh;
 	std::vector<Transform> instances;
 	std::vector<Cluster> clusters;
+	bool hasClusters;
 };
 

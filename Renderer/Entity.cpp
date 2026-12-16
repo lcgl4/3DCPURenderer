@@ -3,6 +3,8 @@
 Entity::Entity(Material* material)
 {
 	this->material = material;
+	this->hasClusters = false;
+
 }
 
 Entity::~Entity()
@@ -19,10 +21,13 @@ void Entity::setMesh(const std::vector < Vec <int, 3> >& faces, const std::vecto
 	this->mesh.fvn = vnfaces;
 
 	if (mesh.f.size() > 255) {
+		this->hasClusters = true;
+
 		divideIntoClusters();
+		markClusters();
+
 	}
 
-	markClusters();
 }
 
 int Entity::getVerticesCount()
@@ -155,6 +160,11 @@ std::vector <AABB> Entity::getInstanceWorldSpaceClustersWireframe(int i)
 		}
 	}
 	return boxes;
+}
+
+bool Entity::dividedIntoClusters()
+{
+	return hasClusters;
 }
 
 Mat4 Entity::getInstanceRotationMatrix(int i) {
