@@ -64,9 +64,13 @@ const std::vector<Node*>& BVHTree::returnObjectsInFrustum(const FrustumPlanes& f
     visible.clear();
 
     if (AABBFrustumTest(fp, root->box) == Inside) {
+        visible.push_back(root);
+
         pushAllLeaves(root);
     }
     else if (AABBFrustumTest(fp, root->box) == Intersecting) {
+        visible.push_back(root);
+
         frustumCullingTraverse(fp, root->left);
         frustumCullingTraverse(fp, root->right);
     }
@@ -77,10 +81,7 @@ const std::vector<Node*>& BVHTree::returnObjectsInFrustum(const FrustumPlanes& f
 void BVHTree::pushAllLeaves(Node* p)
 {
     if (p == nullptr) return;
-    if (p->isALeaf()) {
-        visible.push_back(p);
-        return;
-    }
+    visible.push_back(p);
     pushAllLeaves(p->left);
     pushAllLeaves(p->right);
 }
@@ -100,6 +101,7 @@ void BVHTree::frustumCullingTraverse(const FrustumPlanes& fp, Node* p)
         pushAllLeaves(p);
     }
     else if (out == Intersecting) {
+        visible.push_back(p);
         frustumCullingTraverse(fp, p->left);
         frustumCullingTraverse(fp, p->right);
     }

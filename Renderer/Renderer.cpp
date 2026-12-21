@@ -43,37 +43,24 @@ void Renderer::renderScene(Scene& s, bool wireframe)
     std::vector<Node*> renderables = tree.returnObjectsInFrustum(planes);
 
     for (int i = 0; i < renderables.size();  i++) {
-        Entity* e = renderables[i]->p.model;
-        int instanceNum = renderables[i]->p.instInd;
-        updateRenderable(*e, instanceNum, s.getSceneCamera(), triangles, projection, width, height);
+
+        if (renderables[i]->isALeaf()) {
+            Entity* e = renderables[i]->p.model;
+            int instanceNum = renderables[i]->p.instInd;
+            updateRenderable(*e, instanceNum, s.getSceneCamera(), triangles, projection, width, height);
+            if (wireframe) {
+                clusters.push_back(e->getInstanceWorldSpaceClustersWireframe(instanceNum));
+            }
+            rasterize(*e, s.getLightDir());
+
+        }
         if (wireframe) {
-            clusters.push_back(e->getInstanceWorldSpaceClustersWireframe(instanceNum));
+            projectWireframe(s.getSceneCamera(), projection, width, height, Wpoints, renderables[i]->box);
         }
 
-        rasterize(*e, s.getLightDir());
     }
 
-    
-    /*
-	for (int i = 0; i < s.getNumberOfObjectsContained(); i++) {
-        Entity* e = &s.getSceneObjectByIndex(i);
-        for(int j=0;j<e->getInstancesCount();j++)
-        {
-            updateRenderable(*e, j, s.getSceneCamera(), triangles, projection, width, height);
-            if (wireframe) {
-                clusters.push_back(e->getInstanceWorldSpaceClustersWireframe(j));
-            }
-
-        }
-
-		rasterize(s.getSceneObjectByIndex(i), s.getLightDir());
-	}
-    */
     if (wireframe) {
-        std::vector<Node> treeNodes = tree.getTreeNodes();
-        for (int i = 0; i < treeNodes.size(); i++) {
-            projectWireframe(s.getSceneCamera(), projection, width, height, Wpoints, treeNodes[i].box);
-        }
         for (int i = 0; i < clusters.size(); i++) {
             for (int j = 0; j < clusters[i].size(); j++) {
                 projectWireframe(s.getSceneCamera(), projection, width, height, Wpoints, clusters[i][j]);
