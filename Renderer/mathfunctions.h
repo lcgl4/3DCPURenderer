@@ -129,6 +129,18 @@ struct Mat4 {
     0, 0, 0, 1
     };
 
+    Vec<float,4> addRows(int dstRow, int srcRow) {
+        int d = dstRow * 4;
+        int s = srcRow * 4;
+        return { m[d + 0] + m[s + 0], m[d + 1] + m[s + 1], m[d + 2] + m[s + 2], m[d + 3] + m[s + 3] };
+    }
+
+    Vec<float, 4> subRows(int dstRow, int srcRow) {
+        int d = dstRow * 4;
+        int s = srcRow * 4;
+        return { m[d + 0] - m[s + 0], m[d + 1] - m[s + 1], m[d + 2] - m[s + 2], m[d + 3] - m[s + 3] };
+    }
+
     Mat4 operator*(const Mat4& rhs) const {
         Mat4 result;
 
@@ -163,6 +175,36 @@ enum ClipPlane {
     Top,
     Near
 };
+enum FClippingOutcome {
+    Outside,
+    Inside,
+    Intersecting
+};
+
+void normalizeFrustumPlanes(std::array<Vec<float, 4>, 6>& planes);
+
+
+struct FrustumPlanes {
+    std::array<Vec<float, 4>, 6> planes;
+    //left;
+    //right;
+    //bottom;
+    //top;
+    //nearP;
+    //farP;
+
+    //Gribb–Hartmann method
+    FrustumPlanes(Mat4& VP) {
+        planes[0] = VP.addRows(3, 0);
+        planes[1] = VP.subRows(3, 0);
+        planes[2] = VP.addRows(3, 1);
+        planes[3] = VP.subRows(3, 1);
+        planes[4] = VP.addRows(2, 3);
+        planes[5] = VP.subRows(3, 2);
+
+        normalizeFrustumPlanes(planes);
+    }
+};
 
 struct Vertex;
 struct AABB;
@@ -177,6 +219,8 @@ uint32_t morton3d(uint32_t x, uint32_t y, uint32_t z);
 AABB makeAABBFromMinMax(Vec<float, 3> minPt, Vec<float, 3> maxPt);
 
 AABB mergeAABB(const AABB& a, const AABB& b);
+
+FClippingOutcome AABBFrustumTest(FrustumPlanes fp, AABB b);
 
 bool pointInTriangle(const Vec<float,3>&  a, const Vec<float, 3>& b, const Vec<float, 3>& c, const Vec<float, 2>& p, Vec<float, 3>& w);
 

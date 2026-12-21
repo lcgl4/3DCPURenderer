@@ -64,6 +64,17 @@ AABB makeAABBFromMinMax(Vec<float, 3> minPt, Vec<float, 3> maxPt)
     return box;
 }
 
+void normalizeFrustumPlanes(std::array<Vec<float, 4>, 6>& planes)
+{
+    for (int j = 0; j < planes.size(); j++) {
+        float denom = sqrt(planes[j].x * planes[j].x + planes[j].y * planes[j].y + planes[j].z * planes[j].z);
+        for (int i = 0; i < 4; i++) {
+            planes[j][i] /= denom;
+        }
+
+    }
+}
+
 AABB mergeAABB(const AABB& a, const AABB& b) {
     Vec<float, 3> minPt = findMin3Vector(a.pts);
     Vec<float, 3> minB = findMin3Vector(b.pts);
@@ -73,6 +84,29 @@ AABB mergeAABB(const AABB& a, const AABB& b) {
     Vec<float, 3> low = { std::min(minPt.x, minB.x), std::min(minPt.y, minB.y), std::min(minPt.z, minB.z) };
     Vec<float, 3> high = { std::max(maxPt.x, maxB.x), std::max(maxPt.y, maxB.y), std::max(maxPt.z, maxB.z) };
     return makeAABBFromMinMax(low, high);
+}
+
+FClippingOutcome AABBFrustumTest(FrustumPlanes fp, AABB b)
+{
+    FClippingOutcome result = Inside;
+    Vec<float, 3> bmax= findMax3Vector(b.pts);
+    Vec<float, 3> bmin= findMin3Vector(b.pts);
+    for (int i = 0; i < fp.planes.size(); i++) {
+
+        Vec<float,3> pv(fp.planes[i].x > 0 ? bmax.x : bmin.x, fp.planes[i].y > 0 ? bmax.y : bmin.y, fp.planes[i].z > 0 ? bmax.z : bmin.z);
+
+        Vec<float, 3> nv(fp.planes[i].x < 0 ? bmax.x : bmin.x, fp.planes[i].y < 0 ? bmax.y : bmin.y, fp.planes[i].z < 0 ? bmax.z : bmin.z);
+        if (dot(Vec<float, 4>(pv, 1), fp.planes[i]) < 0)
+        {
+            return Outside;
+        }
+        if (dot(Vec<float, 4>(nv, 1), fp.planes[i]) < 0)
+        {
+            result = Intersecting;
+        }
+    }
+
+    return result;
 }
 
 bool pointInTriangle(const Vec<float, 3>& a, const Vec<float, 3>& b, const Vec<float, 3>& c, const Vec<float, 2>& p, Vec<float, 3>& w)
@@ -246,7 +280,7 @@ bool isInsideClipSpace(const Vec<float, 4>& p, ClipPlane plane) {
     case Top:
         return p.y <= p.w;
     case Near:
-        return p.w >= 0.1f;
+        return p.w >= 0.0f;
     }
     return false;
 }

@@ -10,6 +10,7 @@
 #define AMBIENT_LIGHT 0.25f
 
 
+
 class Renderer
 {
 public:
@@ -19,7 +20,7 @@ public:
 	void renderScene(Scene& s, bool wireframe);
 	int getPrimitivesCount();
 private:
-	void rasterize(Entity& object, const Vec<float, 3>& LightDir, bool wireframe);
+	void rasterize(Entity& object, const Vec<float, 3>& LightDir);
 	void clearDepthBuffer();
 	void printTriangle(Vertex triangle[], uint32_t colour, Material* mat, const Vec<float, 3>& LightDir);
 	void printWireframe();

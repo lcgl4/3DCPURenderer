@@ -27,6 +27,7 @@ void BVHTree::build(const std::vector<Node*>& n)
     treeNodes.reserve(2 * leafCount);
 
     root = buildBVHRecursive(n, 0, leafCount);
+    visible.reserve(treeNodes.size());
 }
 
 Node* BVHTree::buildBVHRecursive(const std::vector<Node*>& sortedNodes, size_t first, size_t last)
@@ -56,4 +57,51 @@ Node* BVHTree::buildBVHRecursive(const std::vector<Node*>& sortedNodes, size_t f
 const std::vector<Node>& BVHTree::getTreeNodes()
 {
     return treeNodes;
+}
+
+const std::vector<Node*>& BVHTree::returnObjectsInFrustum(const FrustumPlanes& fp)
+{
+    visible.clear();
+
+    if (AABBFrustumTest(fp, root->box) == Inside) {
+        pushAllLeaves(root);
+    }
+    else if (AABBFrustumTest(fp, root->box) == Intersecting) {
+        frustumCullingTraverse(fp, root->left);
+        frustumCullingTraverse(fp, root->right);
+    }
+
+    return visible;
+}
+
+void BVHTree::pushAllLeaves(Node* p)
+{
+    if (p == nullptr) return;
+    if (p->isALeaf()) {
+        visible.push_back(p);
+        return;
+    }
+    pushAllLeaves(p->left);
+    pushAllLeaves(p->right);
+}
+
+void BVHTree::frustumCullingTraverse(const FrustumPlanes& fp, Node* p)
+{
+    FClippingOutcome out = AABBFrustumTest(fp, p->box);
+    if (p->isALeaf()) {
+        if (out == Inside) {
+            visible.push_back(p);
+        }
+        else if (out == Intersecting) {
+            visible.push_back(p);//later change to cluster checking if it has them
+        }
+    }
+    else if (out == Inside) {
+        pushAllLeaves(p);
+    }
+    else if (out == Intersecting) {
+        frustumCullingTraverse(fp, p->left);
+        frustumCullingTraverse(fp, p->right);
+    }
+
 }

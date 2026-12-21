@@ -33,10 +33,28 @@ Renderer::~Renderer()
 void Renderer::renderScene(Scene& s, bool wireframe)
 {
     clearDepthBuffer();
-
     primitivesCount = 0;
     std::vector <std::vector <AABB>> clusters;
 
+
+    Mat4 VP = projection * s.getSceneCamera().getViewMatrix();
+    FrustumPlanes planes = { VP };
+    BVHTree tree = s.getBVHTree();
+    std::vector<Node*> renderables = tree.returnObjectsInFrustum(planes);
+
+    for (int i = 0; i < renderables.size();  i++) {
+        Entity* e = renderables[i]->p.model;
+        int instanceNum = renderables[i]->p.instInd;
+        updateRenderable(*e, instanceNum, s.getSceneCamera(), triangles, projection, width, height);
+        if (wireframe) {
+            clusters.push_back(e->getInstanceWorldSpaceClustersWireframe(instanceNum));
+        }
+
+        rasterize(*e, s.getLightDir());
+    }
+
+    
+    /*
 	for (int i = 0; i < s.getNumberOfObjectsContained(); i++) {
         Entity* e = &s.getSceneObjectByIndex(i);
         for(int j=0;j<e->getInstancesCount();j++)
@@ -48,11 +66,11 @@ void Renderer::renderScene(Scene& s, bool wireframe)
 
         }
 
-		rasterize(s.getSceneObjectByIndex(i), s.getLightDir(), wireframe);
+		rasterize(s.getSceneObjectByIndex(i), s.getLightDir());
 	}
-
+    */
     if (wireframe) {
-        std::vector<Node> treeNodes = s.getBVHTree().getTreeNodes();
+        std::vector<Node> treeNodes = tree.getTreeNodes();
         for (int i = 0; i < treeNodes.size(); i++) {
             projectWireframe(s.getSceneCamera(), projection, width, height, Wpoints, treeNodes[i].box);
         }
@@ -182,7 +200,7 @@ void Renderer::printWireframe() {
     }
 }
 
-void Renderer::rasterize(Entity& object, const Vec<float, 3>& LightDir, bool wireframe)
+void Renderer::rasterize(Entity& object, const Vec<float, 3>& LightDir)
 {
     uint32_t colours[] = { GREEN, BLUE };
     Material* mat = object.getMaterial();
