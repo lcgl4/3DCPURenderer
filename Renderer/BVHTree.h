@@ -29,8 +29,12 @@ public:
     void build(const std::vector<Node*>& n);
     Node* buildBVHRecursive(const std::vector<Node*>& sortedNodes, size_t first, size_t last);
     const std::vector<Node>& getTreeNodes();
+    const std::vector<Node*>& returnObjectsInFrustum(const FrustumPlanes& fp);
 private:
+    void pushAllLeaves(Node* p);
+    void frustumCullingTraverse(const FrustumPlanes& fp, Node* p);
     std::vector<Node> treeNodes;
+    std::vector<Node*> visible;
     Node* root;
 };
 
