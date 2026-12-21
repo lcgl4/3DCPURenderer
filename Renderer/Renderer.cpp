@@ -34,7 +34,7 @@ void Renderer::renderScene(Scene& s, bool wireframe)
 {
     clearDepthBuffer();
     primitivesCount = 0;
-    std::vector <std::vector <AABB>> clusters;
+    std::vector <AABB> clusters;
 
 
     Mat4 VP = projection * s.getSceneCamera().getViewMatrix();
@@ -45,12 +45,29 @@ void Renderer::renderScene(Scene& s, bool wireframe)
     for (int i = 0; i < renderables.size();  i++) {
 
         if (renderables[i]->isALeaf()) {
+
             Entity* e = renderables[i]->p.model;
             int instanceNum = renderables[i]->p.instInd;
-            updateRenderable(*e, instanceNum, s.getSceneCamera(), triangles, projection, width, height);
-            if (wireframe) {
-                clusters.push_back(e->getInstanceWorldSpaceClustersWireframe(instanceNum));
+
+            if (e->dividedIntoClusters()) {
+
+                updateRenderable(*e, instanceNum, s.getSceneCamera(), triangles, projection, width, height);//change to cluster rendering later
+                if (wireframe) {
+                    clusters = e->getInstanceWorldSpaceClustersCulledWireframe(instanceNum, renderables[i]->p.visCl);
+                    int a = clusters.size();
+                    for (int j = 0; j < clusters.size(); j++) {
+                        projectWireframe(s.getSceneCamera(), projection, width, height, Wpoints, clusters[j]);
+                    }
+                    clusters.clear();
+
+                }
+
             }
+            else {
+                updateRenderable(*e, instanceNum, s.getSceneCamera(), triangles, projection, width, height);
+
+            }
+
             rasterize(*e, s.getLightDir());
 
         }
@@ -61,12 +78,6 @@ void Renderer::renderScene(Scene& s, bool wireframe)
     }
 
     if (wireframe) {
-        for (int i = 0; i < clusters.size(); i++) {
-            for (int j = 0; j < clusters[i].size(); j++) {
-                projectWireframe(s.getSceneCamera(), projection, width, height, Wpoints, clusters[i][j]);
-            }
-        }
-
         printWireframe();
         Wpoints.clear();
     }

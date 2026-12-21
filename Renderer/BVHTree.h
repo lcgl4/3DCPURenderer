@@ -5,8 +5,11 @@
 struct instancePointer {
     Entity* model;
     int instInd;
+    std::vector <int> visCl;
     instancePointer() : model(nullptr), instInd(NO_INSTANCE) {}
-    instancePointer(Entity* m, int i) : model(m), instInd(i) {}
+    instancePointer(Entity* m, int i) : model(m), instInd(i) {
+        visCl.reserve(m->getClustersCount());
+    }
 };
 
 struct Node {

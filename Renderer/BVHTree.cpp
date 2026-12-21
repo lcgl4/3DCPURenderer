@@ -62,14 +62,16 @@ const std::vector<Node>& BVHTree::getTreeNodes()
 const std::vector<Node*>& BVHTree::returnObjectsInFrustum(const FrustumPlanes& fp)
 {
     visible.clear();
-
-    if (AABBFrustumTest(fp, root->box) == Inside) {
+    FClippingOutcome test = AABBFrustumTest(fp, root->box);
+    if (test != Outside) {
         visible.push_back(root);
+    }
+
+    if (test == Inside) {
 
         pushAllLeaves(root);
     }
-    else if (AABBFrustumTest(fp, root->box) == Intersecting) {
-        visible.push_back(root);
+    else if (test == Intersecting) {
 
         frustumCullingTraverse(fp, root->left);
         frustumCullingTraverse(fp, root->right);
@@ -81,6 +83,11 @@ const std::vector<Node*>& BVHTree::returnObjectsInFrustum(const FrustumPlanes& f
 void BVHTree::pushAllLeaves(Node* p)
 {
     if (p == nullptr) return;
+
+    if (p->p.visCl.size() > 0) {
+        p->p.visCl.clear();
+    }
+
     visible.push_back(p);
     pushAllLeaves(p->left);
     pushAllLeaves(p->right);
@@ -89,12 +96,23 @@ void BVHTree::pushAllLeaves(Node* p)
 void BVHTree::frustumCullingTraverse(const FrustumPlanes& fp, Node* p)
 {
     FClippingOutcome out = AABBFrustumTest(fp, p->box);
-    if (p->isALeaf()) {
-        if (out == Inside) {
-            visible.push_back(p);
-        }
-        else if (out == Intersecting) {
-            visible.push_back(p);//later change to cluster checking if it has them
+
+    if (p->p.visCl.size() > 0) {
+        p->p.visCl.clear();
+    }
+
+    if (p->isALeaf() && out != Outside) {
+        p->p.visCl.clear();
+        visible.push_back(p);
+        if (out == Intersecting && p->p.model->dividedIntoClusters()) {
+
+            std::vector <AABB> b = p->p.model->getInstanceWorldSpaceClustersWireframe(p->p.instInd);
+            
+            for (int i = 0; i < b.size(); i++) {
+                if (AABBFrustumTest(fp, b[i]) != Outside) {
+                    p->p.visCl.push_back(i);
+                }
+            }
         }
     }
     else if (out == Inside) {

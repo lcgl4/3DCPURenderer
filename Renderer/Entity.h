@@ -83,7 +83,9 @@ public:
 	Mat4 getInstanceModelMatrix(int i);
 	AABB generateInstanceAABB(int i);
 	std::vector <AABB> getInstanceWorldSpaceClustersWireframe(int i);
+	std::vector <AABB> getInstanceWorldSpaceClustersCulledWireframe(const int i, const std::vector<int>& v);
 	bool dividedIntoClusters();
+	int getClustersCount();
 private:
 	Mat4 getInstanceRotationMatrix(int i);
 	Mat4 getInstanceTranslationMatrix(int i);
