@@ -162,9 +162,28 @@ std::vector <AABB> Entity::getInstanceWorldSpaceClustersWireframe(int i)
 	return boxes;
 }
 
+std::vector<AABB> Entity::getInstanceWorldSpaceClustersCulledWireframe(const int i, const std::vector<int>& v)
+{
+	std::vector <AABB> boxes;
+	boxes.reserve(clusters.size() * 8);//8 points in an AABB
+	Mat4 M = getInstanceModelMatrix(i);
+	for (int k = 0; k < v.size(); k++) {
+		boxes.push_back(clusters[v[k]].bounds);
+		for (int j = 0; j < 8; j++) {
+			boxes[k].pts[j] = { multiply(M, { boxes[k].pts[j], 1 }) };
+		}
+	}
+	return boxes;
+}
+
 bool Entity::dividedIntoClusters()
 {
 	return hasClusters;
+}
+
+int Entity::getClustersCount()
+{
+	return clusters.size();
 }
 
 Mat4 Entity::getInstanceRotationMatrix(int i) {

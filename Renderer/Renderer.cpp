@@ -21,20 +21,22 @@ Renderer::Renderer(int width, int height, uint32_t* buffer)
 	0, 0, -(2 * BACK * FRONT) / (BACK - FRONT), 0
 	};
 
-	depthbuffer = new float[width * height];
+    createDepthBuffer();
+	prevdepthbuffer = nullptr;
 
 }
 
 Renderer::~Renderer()
 {
 	delete[] depthbuffer;
+	delete[] prevdepthbuffer;
 }
 
 void Renderer::renderScene(Scene& s, bool wireframe)
 {
-    clearDepthBuffer();
+    replaceDepthBuffer();
     primitivesCount = 0;
-    std::vector <std::vector <AABB>> clusters;
+    std::vector <AABB> clusters;
 
 
     Mat4 VP = projection * s.getSceneCamera().getViewMatrix();
@@ -43,43 +45,41 @@ void Renderer::renderScene(Scene& s, bool wireframe)
     std::vector<Node*> renderables = tree.returnObjectsInFrustum(planes);
 
     for (int i = 0; i < renderables.size();  i++) {
-        Entity* e = renderables[i]->p.model;
-        int instanceNum = renderables[i]->p.instInd;
-        updateRenderable(*e, instanceNum, s.getSceneCamera(), triangles, projection, width, height);
+
+        if (renderables[i]->isALeaf()) {
+
+            Entity* e = renderables[i]->p.model;
+            int instanceNum = renderables[i]->p.instInd;
+
+            if (e->dividedIntoClusters()) {
+
+                updateRenderableClusters(*e, instanceNum, s.getSceneCamera(), triangles, projection, width, height, renderables[i]->p.visCl);
+                if (wireframe) {
+                    clusters = e->getInstanceWorldSpaceClustersCulledWireframe(instanceNum, renderables[i]->p.visCl);
+                    int a = clusters.size();
+                    for (int j = 0; j < clusters.size(); j++) {
+                        projectWireframe(s.getSceneCamera(), projection, width, height, Wpoints, clusters[j]);
+                    }
+                    clusters.clear();
+
+                }
+
+            }
+            else {
+                updateRenderable(*e, instanceNum, s.getSceneCamera(), triangles, projection, width, height);
+
+            }
+
+            rasterize(*e, s.getLightDir());
+
+        }
         if (wireframe) {
-            clusters.push_back(e->getInstanceWorldSpaceClustersWireframe(instanceNum));
+            projectWireframe(s.getSceneCamera(), projection, width, height, Wpoints, renderables[i]->box);
         }
 
-        rasterize(*e, s.getLightDir());
     }
 
-    
-    /*
-	for (int i = 0; i < s.getNumberOfObjectsContained(); i++) {
-        Entity* e = &s.getSceneObjectByIndex(i);
-        for(int j=0;j<e->getInstancesCount();j++)
-        {
-            updateRenderable(*e, j, s.getSceneCamera(), triangles, projection, width, height);
-            if (wireframe) {
-                clusters.push_back(e->getInstanceWorldSpaceClustersWireframe(j));
-            }
-
-        }
-
-		rasterize(s.getSceneObjectByIndex(i), s.getLightDir());
-	}
-    */
     if (wireframe) {
-        std::vector<Node> treeNodes = tree.getTreeNodes();
-        for (int i = 0; i < treeNodes.size(); i++) {
-            projectWireframe(s.getSceneCamera(), projection, width, height, Wpoints, treeNodes[i].box);
-        }
-        for (int i = 0; i < clusters.size(); i++) {
-            for (int j = 0; j < clusters[i].size(); j++) {
-                projectWireframe(s.getSceneCamera(), projection, width, height, Wpoints, clusters[i][j]);
-            }
-        }
-
         printWireframe();
         Wpoints.clear();
     }
@@ -90,9 +90,10 @@ int Renderer::getPrimitivesCount()
     return primitivesCount;
 }
 
-void Renderer::clearDepthBuffer() {
-    for (int i = 0; i < width * height; i++)
-        depthbuffer[i] = 300.f;//for now checking against hardcoded huge number
+void Renderer::replaceDepthBuffer() {
+    delete[] prevdepthbuffer;
+    prevdepthbuffer = depthbuffer;
+    createDepthBuffer();
 }
 
 void Renderer::printTriangle(Vertex triangle[], uint32_t colour, Material* mat, const Vec<float, 3>& LightDir) {
@@ -198,6 +199,14 @@ void Renderer::printWireframe() {
 
         }
     }
+}
+
+void Renderer::createDepthBuffer()
+{
+    depthbuffer = new float[width * height];
+    for (int i = 0; i < width * height; i++)
+        depthbuffer[i] = DEPTHBUFFER_CLEAR;
+
 }
 
 void Renderer::rasterize(Entity& object, const Vec<float, 3>& LightDir)
