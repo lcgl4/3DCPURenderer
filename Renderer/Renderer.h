@@ -8,7 +8,6 @@
 #define FRONT 1.f
 #define BACK 100.f
 #define AMBIENT_LIGHT 0.25f
-#define DEPTHBUFFER_CLEAR 300.0f
 
 
 
@@ -22,10 +21,9 @@ public:
 	int getPrimitivesCount();
 private:
 	void rasterize(Entity& object, const Vec<float, 3>& LightDir);
-	void replaceDepthBuffer();
+	void clearDepthBuffer();
 	void printTriangle(Vertex triangle[], uint32_t colour, Material* mat, const Vec<float, 3>& LightDir);
 	void printWireframe();
-	void createDepthBuffer();
 
 
 	std::vector<std::array<Vertex, 3>> triangles;
@@ -35,7 +33,6 @@ private:
 	Mat4 projection;
 
 	float* depthbuffer;
-	float* prevdepthbuffer;
 	uint32_t* buffer;
 
 	int width;

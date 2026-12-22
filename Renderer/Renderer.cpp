@@ -21,20 +21,18 @@ Renderer::Renderer(int width, int height, uint32_t* buffer)
 	0, 0, -(2 * BACK * FRONT) / (BACK - FRONT), 0
 	};
 
-    createDepthBuffer();
-	prevdepthbuffer = nullptr;
+	depthbuffer = new float[width * height];
 
 }
 
 Renderer::~Renderer()
 {
 	delete[] depthbuffer;
-	delete[] prevdepthbuffer;
 }
 
 void Renderer::renderScene(Scene& s, bool wireframe)
 {
-    replaceDepthBuffer();
+    clearDepthBuffer();
     primitivesCount = 0;
     std::vector <AABB> clusters;
 
@@ -53,7 +51,7 @@ void Renderer::renderScene(Scene& s, bool wireframe)
 
             if (e->dividedIntoClusters()) {
 
-                updateRenderableClusters(*e, instanceNum, s.getSceneCamera(), triangles, projection, width, height, renderables[i]->p.visCl);
+                updateRenderable(*e, instanceNum, s.getSceneCamera(), triangles, projection, width, height);//change to cluster rendering later
                 if (wireframe) {
                     clusters = e->getInstanceWorldSpaceClustersCulledWireframe(instanceNum, renderables[i]->p.visCl);
                     int a = clusters.size();
@@ -90,10 +88,9 @@ int Renderer::getPrimitivesCount()
     return primitivesCount;
 }
 
-void Renderer::replaceDepthBuffer() {
-    delete[] prevdepthbuffer;
-    prevdepthbuffer = depthbuffer;
-    createDepthBuffer();
+void Renderer::clearDepthBuffer() {
+    for (int i = 0; i < width * height; i++)
+        depthbuffer[i] = 300.f;//for now checking against hardcoded huge number
 }
 
 void Renderer::printTriangle(Vertex triangle[], uint32_t colour, Material* mat, const Vec<float, 3>& LightDir) {
@@ -199,14 +196,6 @@ void Renderer::printWireframe() {
 
         }
     }
-}
-
-void Renderer::createDepthBuffer()
-{
-    depthbuffer = new float[width * height];
-    for (int i = 0; i < width * height; i++)
-        depthbuffer[i] = DEPTHBUFFER_CLEAR;
-
 }
 
 void Renderer::rasterize(Entity& object, const Vec<float, 3>& LightDir)
