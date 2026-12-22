@@ -28,6 +28,7 @@ private:
 
 	std::vector<std::array<Vertex, 3>> triangles;
 	std::vector<AABB> Wpoints;
+	std::vector< instancePointer> lastVisible;
 	int primitivesCount;
 
 	Mat4 projection;

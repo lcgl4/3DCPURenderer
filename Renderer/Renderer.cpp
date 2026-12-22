@@ -42,10 +42,12 @@ void Renderer::renderScene(Scene& s, bool wireframe)
     BVHTree tree = s.getBVHTree();
     std::vector<Node*> renderables = tree.returnObjectsInFrustum(planes);
 
+    lastVisible.clear();
+
     for (int i = 0; i < renderables.size();  i++) {
 
         if (renderables[i]->isALeaf()) {
-
+            lastVisible.push_back(renderables[i]->p);
             Entity* e = renderables[i]->p.model;
             int instanceNum = renderables[i]->p.instInd;
 
